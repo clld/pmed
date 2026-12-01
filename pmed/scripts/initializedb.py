@@ -10,6 +10,7 @@ from clld.lib import bibtex
 from clld_cognacy_plugin.models import Cognate, Cognateset
 
 from pycldf import Sources
+from pycldf import Dataset
 
 
 import pmed
@@ -33,7 +34,8 @@ def main(args):
             'license_name': 'Creative Commons Attribution 4.0 International License'},
 
     )
-
+    gl = Dataset.from_metadata('/home/robert/projects/glottolog/glottolog-cldf/cldf/cldf-metadata.json')
+    glangs = {lg['ID']: lg for lg in gl['LanguageTable']}
 
     contrib = data.add(
         common.Contribution,
@@ -44,13 +46,14 @@ def main(args):
     )
 
     for lang in args.cldf.iter_rows('LanguageTable', 'id', 'glottocode', 'name', 'latitude', 'longitude'):
+        glang = glangs.get(lang['glottocode'])
         data.add(
             models.Variety,
             lang['id'],
             id=lang['id'],
             name=lang['name'],
-            latitude=lang['latitude'],
-            longitude=lang['longitude'],
+            latitude=glang['Latitude'] if glang else lang['latitude'],
+            longitude=glang['Longitude'] if glang else lang['longitude'],
             glottocode=lang['glottocode'],
         )
 
@@ -90,6 +93,7 @@ def main(args):
             form['id'],
             id=form['id'],
             name=form['form'],
+            description=form['Description'],
             valueset=vs,
         )
 
@@ -128,7 +132,7 @@ def main(args):
         data.add(
             Cognate,
             row['ID'],
-            cognateset=data['Cognateset'].get(row['Cognateset_ID']),
+            cognateset=data['Etymon'][row['Cognateset_ID']],
             counterpart=data['Value'][row['Form_ID']],
             doubt=row['Doubt'],
         )

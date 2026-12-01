@@ -20,6 +20,7 @@ from pmed.models import Etymon
 class Etyma(Cognatesets):
     def col_defs(self):
         return [
+            DetailsRowLinkCol(self, 'reflexes'),
             IdCol(self, 'id'),
             Col(self, 'protolanguage', model_col=Etymon.protolanguage),
             LinkCol(self, 'name'),
@@ -28,10 +29,22 @@ class Etyma(Cognatesets):
             Col(self, 'semantic_subfield', model_col=Etymon.semantic_subfield, choices=get_distinct_values(Etymon.semantic_subfield)),
         ]
 
-#
-# Values:
-# - meaning, language, cognateset
-#
+class LanguageCol(LinkCol):
+    def order(self):
+        return common.Language.name
+
+    def search(self, qs):
+        return icontains(common.Language.name, qs)
+
+
+class MeaningCol(Col):
+    def order(self):
+        return common.Parameter.name
+
+    def search(self, qs):
+        return icontains(common.Parameter.name, qs)
+
+
 class Words(Values):
     def base_query(self, query):
         query = query.join(common.ValueSet).options(joinedload(common.Value.valueset))
@@ -43,18 +56,24 @@ class Words(Values):
             query = query.join(common.ValueSet.language)
             return query.filter(common.ValueSet.parameter_pk == self.parameter.pk)
 
-        query = query.join(common.ValueSet.parameter)
-        query = query.join(common.ValueSet.language)
+        query = query.join(common.ValueSet.language).options(joinedload(common.Value.valueset, common.ValueSet.language))
         #query = query.join(Cognate)
         return query
 
     def col_defs(self):
         return [
             Col(self, 'name'),
-            LinkCol(self, 'language', get_object=lambda i: i.valueset.language),
-            LinkCol(self, 'parameter', get_object=lambda i: i.valueset.parameter),
+            LanguageCol(self, 'language', get_object=lambda i: i.valueset.language),
+            Col(self, 'description'),
         ]
 
+
+class Reflexes(Cognates):
+    def col_defs(self):
+        cols = Cognates.col_defs(self)
+        return cols + [
+            Col(self, 'gloss', format=lambda i: i.counterpart.description),
+        ]
 
 def includeme(config):
     config.register_datatable('values', Words)
